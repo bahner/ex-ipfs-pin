@@ -1,3 +1,8 @@
+# ex_ipfs 0.2.x requires Erlang/OTP 27 or later.
+if String.to_integer(System.otp_release()) < 27 do
+  Mix.raise("ex_ipfs_pin requires Erlang/OTP 27 or later, got #{System.otp_release()}")
+end
+
 defmodule ExIpfsPin.MixProject do
   @moduledoc """
   Elixir PIN for IPFS hashes.
@@ -8,7 +13,7 @@ defmodule ExIpfsPin.MixProject do
     [
       app: :ex_ipfs_pin,
       version: "0.0.1",
-      elixir: "~> 1.14",
+      elixir: "~> 1.18",
       start_permanent: Mix.env() == :prod,
       package: package(),
       description: description(),
@@ -35,10 +40,11 @@ defmodule ExIpfsPin.MixProject do
   defp deps do
     [
       {:ex_ipfs, "~> 0.2.2"},
-      {:credo, "~> 1.6", only: [:dev, :test], runtime: false},
-      {:dialyxir, "~> 1.2", only: [:dev, :test], runtime: false},
-      {:ex_doc, "~> 0.29", only: :dev, runtime: false},
-      {:excoveralls, "~> 0.15", only: :test, runtime: false}
+      {:bypass, "~> 2.1", only: :test},
+      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
+      {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
+      {:ex_doc, "~> 0.36", only: :dev, runtime: false},
+      {:excoveralls, "~> 0.18", only: :test, runtime: false}
     ]
   end
 

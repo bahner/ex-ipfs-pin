@@ -1,8 +1,4 @@
----
-# NB! This file is generated from templates/Dockerfile.
-# Make sure to make change to the template, not
-# the in situ file.
-name: IPNS Unit and integration tests
+name: Pin Unit and integration tests
 
 on:
   push:
@@ -18,74 +14,48 @@ permissions:
   contents: read
 
 jobs:
-  build25:
-    name: Build and for test
-    runs-on: ubuntu-latest
+  test-matrix:
+    name: Elixir ${{matrix.elixir}} / OTP ${{matrix.otp}}
+    # Pin the runner instead of ubuntu-latest: setup-beam resolves OTP
+    # builds per Ubuntu release from builds.hex.pm, and older OTP versions are
+    # not built for newer Ubuntu releases.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: true
       matrix:
-        otp: ["25.1.2"]
-        elixir: ["1.14.3", "1.15.2"]
+        include:
+          # Elixir 1.18 supports OTP 25-27, but cowlib 2.23 (used by the
+          # test-only bypass dependency) requires OTP 27+.
+          - elixir: "1.18.3"
+            otp: "27"
+
+          # Elixir 1.19 supports OTP 26-28
+          - elixir: "1.19.5"
+            otp: "27"
+          - elixir: "1.19.5"
+            otp: "28"
+
+          # Elixir 1.20 supports OTP 27-29
+          - elixir: "1.20.3"
+            otp: "27"
+          - elixir: "1.20.3"
+            otp: "28"
+          - elixir: "1.20.3"
+            otp: "29"
     services:
       ipfs:
-        image: ipfs/kubo:v0.21.0
+        image: ipfs/kubo:v0.43.0
         ports:
           - 5001:5001
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
       - name: Set up Elixir
         uses: erlef/setup-beam@v1
         with:
           elixir-version: ${{matrix.elixir}}
           otp-version: ${{matrix.otp}}
       - name: Restore dependencies cache
-        uses: actions/cache@v3
-        id: dependency-cache
-        with:
-          path: deps
-          key: ${{ runner.os }}-mix-${{ hashFiles('**/mix.lock') }}
-          restore-keys: ${{ runner.os }}-mix-
-      - name: Install dependencies
-        if: steps.dependency-cache.outputs.cache-hit != 'true'
-        run: |
-          mix local.rebar --force
-          mix local.hex --force
-          mix deps.get
-      - name: Lint
-        run: |
-          mix format --check-formatted
-          mix deps.unlock --check-unused
-          mix deps.get
-          mix compile --warnings-as-errors
-      - name: Run dialyzer integrity checks
-        timeout-minutes: 10
-        run: |
-          mix dialyzer
-      - name: Run test suite
-        run: |
-          mix coveralls.github
-  build26:
-    name: Build and for test
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: true
-      matrix:
-        otp: ["26.0.2"]
-        elixir: ["1.15.2"]
-    services:
-      ipfs:
-        image: ipfs/kubo:v0.21.0
-        ports:
-          - 5001:5001
-    steps:
-      - uses: actions/checkout@v3
-      - name: Set up Elixir
-        uses: erlef/setup-beam@v1
-        with:
-          elixir-version: ${{matrix.elixir}}
-          otp-version: ${{matrix.otp}}
-      - name: Restore dependencies cache
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         id: dependency-cache
         with:
           path: deps
