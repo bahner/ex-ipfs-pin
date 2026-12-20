@@ -24,12 +24,12 @@ defmodule ExIpfsPin do
 
   def add!(path, opts) when is_binary(path) do
     Api.post_query("/pin/add?arg=" <> path, query: opts)
-    # |> extract_response(["Pins"])
+    |> unwrap!()
   end
 
   def add!(path, opts) when is_list(path) do
     Api.post_query("/pin/add?arg=" <> arglist(path), query: opts)
-    # |> extract_response(["Pins"])
+    |> unwrap!()
   end
 
   @doc """
@@ -73,8 +73,8 @@ defmodule ExIpfsPin do
   @spec ls!(Keyword.t()) :: map | no_return()
   def ls!(opts \\ []) do
     Api.post_query("/pin/ls", query: opts)
-    |> has_keys?(["Keys"])
-    # |> extract_response(["Keys"])
+    |> unwrap!()
+    |> has_keys(["Keys"])
   end
 
   @spec ls(Keyword.t()) :: {:ok, map()} | {:error, String.t()}
@@ -103,12 +103,12 @@ defmodule ExIpfsPin do
 
   def rm!(path, opts) when is_binary(path) do
     Api.post_query("/pin/rm?arg=" <> path, query: opts)
-    # |> extract_response(["Pins"])
+    |> unwrap!()
   end
 
   def rm!(path, opts) when is_list(path) do
     Api.post_query("/pin/rm?arg=" <> arglist(path), query: opts)
-    # |> extract_response(["Pins"])
+    |> unwrap!()
   end
 
   @spec rm(Path.t(), Keyword.t()) :: {:ok, list()} | {:error, String.t()}
@@ -140,7 +140,7 @@ defmodule ExIpfsPin do
   @spec update!(Path.t(), Path.t(), Keyword.t()) :: list | no_return()
   def update!(from, to, opts \\ [unpin: true]) do
     Api.post_query("/pin/update?arg=#{from}&arg=#{to}", query: opts)
-    # |> extract_response(["Pins"])
+    |> unwrap!()
   end
 
   @doc """
@@ -190,7 +190,7 @@ defmodule ExIpfsPin do
   @spec verify!(Keyword.t()) :: map | no_return()
   def verify!(opts \\ []) do
     Api.post_query("/pin/verify", query: opts)
-    # |> extract_response(["Cid", "Err", "PinStatus"])
+    |> unwrap!()
   end
 
   @doc """
@@ -227,11 +227,27 @@ defmodule ExIpfsPin do
   #   end
   # end
 
-  defp has_keys?(response, expected_keys) do
-    if Enum.all?(expected_keys, &Map.has_key?(response, &1)) do
+  defp unwrap!(response) do
+    case response do
+      {:error, %ExIpfs.ApiError{message: message}} ->
+        raise RuntimeError, message: message
+
+      {:error, %Tesla.Env{body: body}} when is_binary(body) ->
+        raise RuntimeError, message: body
+
+      {:error, reason} ->
+        raise RuntimeError, message: inspect(reason)
+
+      response ->
+        response
+    end
+  end
+
+  defp has_keys(response, expected_keys) do
+    if response == %{} or Enum.all?(expected_keys, &Map.has_key?(response, &1)) do
       response
     else
-      {:error, "Invalid response from IPFS API"}
+      raise RuntimeError, message: "Invalid response from IPFS API"
     end
   end
 
