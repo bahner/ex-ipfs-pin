@@ -54,7 +54,7 @@ defmodule ExIpfsPin.MixProject do
 
   defp package do
     [
-      files: ["lib", "mix.exs", "README*", "LICENSE*", "AUTHORS*"],
+      files: ["lib", "mix.exs", "README*", "CHANGELOG*", "LICENSE*", "AUTHORS*"],
       maintainers: ["Lars Bahner"],
       licenses: ["GPL-3.0-only"],
       links: %{"GitHub" => "https://github.com/bahner/ex_ipfs_pin.git"}
