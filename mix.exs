@@ -12,7 +12,7 @@ defmodule ExIpfsPin.MixProject do
   def project do
     [
       app: :ex_ipfs_pin,
-      version: "0.0.1",
+      version: "0.1.0",
       elixir: "~> 1.18",
       start_permanent: Mix.env() == :prod,
       package: package(),
