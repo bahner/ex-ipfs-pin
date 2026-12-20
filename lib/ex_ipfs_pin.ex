@@ -1,259 +1,154 @@
 defmodule ExIpfsPin do
   @moduledoc """
-  Interplanetary Name System commands
+  ExIpfsPin is where the local pinning commands of the IPFS API reside.
+
+  Pinning protects objects in local storage from garbage collection. To manage pins
+  on remote pinning services, see `ExIpfsPin.Remote` and `ExIpfsPin.Service`.
   """
 
-  alias ExIpfs.Api
+  import ExIpfs.Api, only: [post_query: 2]
+  import ExIpfs.Utils, only: [okify: 1]
+
+  alias ExIpfsPin.Query
+
+  @type pin_response :: map()
 
   @doc """
   Add a hash to the pinset.
 
-  ## Parameters
+  https://docs.ipfs.tech/reference/kubo/rpc/#api-v0-pin-add
 
+  ## Parameters
     `path` - IPFS path or list of paths to pin.
 
   ## Options
-
-  https://docs.ipfs.io/reference/http/api/#api-v0-pin-add
-
-    `recursive`: <bool>, # Recursively pin the object linked to by the specified object(s). Default: true.
-
+  ```
+  [
+    recursive: true, # Recursively pin the object linked to by the specified object(s). Default: true.
+    name: "<string>", # An optional name for created pin(s).
+    progress: false, # Show progress.
+    :"fast-provide-root": false, # Immediately provide root CID to DHT after pinning.
+    :"fast-provide-dag": false, # Walk and provide the full DAG according to Provide.Strategy after pinning.
+    :"fast-provide-wait": false # Block until the immediate provide completes.
+  ]
+  ```
   """
-  @spec add!(Path.t(), Keyword.t()) :: list | no_return()
-  def add!(path, opts \\ [])
-
-  def add!(path, opts) when is_binary(path) do
-    Api.post_query("/pin/add?arg=" <> path, query: opts)
-    |> unwrap!()
-  end
-
-  def add!(path, opts) when is_list(path) do
-    Api.post_query("/pin/add?arg=" <> arglist(path), query: opts)
-    |> unwrap!()
+  @spec add!(Path.t() | [Path.t()], list()) :: pin_response() | ExIpfs.Api.error_response()
+  def add!(path, opts \\ []) when is_binary(path) or is_list(path) do
+    post_query("/pin/add", query: Query.build([arg: path] ++ opts))
   end
 
   @doc """
-  Add a hash to the pinset without raising an exception in case of error.
-
-  ## Parameters
-
-    `path` - IPFS path or list of paths to pin.
-
-  ## Options
-
-  https://docs.ipfs.io/reference/http/api/#api-v0-pin-add
-
-    `recursive`: <bool>, # Recursively pin the object linked to by the specified object(s). Default: true.
-
-  ## Returns
-
-    - `{:ok, list()}`: If the pin addition was successful.
-    - `{:error, String.t()}`: If there was an error adding the pin.
+  Same as `add!/2`, but returns `{:ok, response}` on success.
   """
-  @spec add(Path.t(), Keyword.t()) :: {:ok, list()} | {:error, String.t()}
-  def add(path, opts \\ []) do
-    try do
-      {:ok, add!(path, opts)}
-    rescue
-      e in RuntimeError -> {:error, e.message}
-    end
-  end
+  @spec add(Path.t() | [Path.t()], list()) :: {:ok, pin_response()} | ExIpfs.Api.error_response()
+  def add(path, opts \\ []), do: add!(path, opts) |> okify()
 
   @doc """
   List all the objects pinned to local storage.
 
+  https://docs.ipfs.tech/reference/kubo/rpc/#api-v0-pin-ls
+
   ## Options
-
-  https://docs.ipfs.io/reference/http/api/#api-v0-pin-ls
-
-    `type`: <string>, # The type of pinned keys to list. Can be "direct", "indirect", "recursive", or "all". Default: all.
-    `quiet`: <bool>, # Write just hashes of objects.
-
+  ```
+  [
+    arg: "<ipfs-path>", # Path to object(s) to be listed. May be repeated or given as a list.
+    type: "all", # The type of pinned keys to list: "direct", "indirect", "recursive", or "all". Default: "all".
+    quiet: false, # Output only the CIDs of pins.
+    name: "<string>", # Limit returned pins to ones with names that contain the value provided.
+    names: false, # Include pin names in the output.
+    stream: false # Enable streaming of pins as they are discovered.
+  ]
+  ```
   """
-  @spec ls!(Keyword.t()) :: map | no_return()
+  @spec ls!(list()) :: map() | ExIpfs.Api.error_response()
   def ls!(opts \\ []) do
-    Api.post_query("/pin/ls", query: opts)
-    |> unwrap!()
-    |> has_keys(["Keys"])
-  end
-
-  @spec ls(Keyword.t()) :: {:ok, map()} | {:error, String.t()}
-  def ls(opts \\ []) do
-    try do
-      {:ok, ls!(opts)}
-    rescue
-      e in RuntimeError -> {:error, e.message}
-    end
+    post_query("/pin/ls", query: Query.build(opts))
   end
 
   @doc """
-  Remove a pin from the local storage.
+  Same as `ls!/1`, but returns `{:ok, response}` on success.
+  """
+  @spec ls(list()) :: {:ok, map()} | ExIpfs.Api.error_response()
+  def ls(opts \\ []), do: ls!(opts) |> okify()
+
+  @doc """
+  Remove a pin from local storage.
+
+  https://docs.ipfs.tech/reference/kubo/rpc/#api-v0-pin-rm
 
   ## Parameters
-
     `path` - IPFS path or list of paths to unpin.
 
   ## Options
-
-  https://docs.ipfs.io/reference/http/api/#api-v0-pin-rm
-
+  ```
+  [
+    recursive: true # Recursively unpin the object linked to by the specified object(s). Default: true.
+  ]
+  ```
   """
-  @spec rm!(Path.t(), Keyword.t()) :: list | no_return()
-  def rm!(path, opts \\ [])
-
-  def rm!(path, opts) when is_binary(path) do
-    Api.post_query("/pin/rm?arg=" <> path, query: opts)
-    |> unwrap!()
+  @spec rm!(Path.t() | [Path.t()], list()) :: pin_response() | ExIpfs.Api.error_response()
+  def rm!(path, opts \\ []) when is_binary(path) or is_list(path) do
+    post_query("/pin/rm", query: Query.build([arg: path] ++ opts))
   end
 
-  def rm!(path, opts) when is_list(path) do
-    Api.post_query("/pin/rm?arg=" <> arglist(path), query: opts)
-    |> unwrap!()
-  end
-
-  @spec rm(Path.t(), Keyword.t()) :: {:ok, list()} | {:error, String.t()}
-  def rm(path, opts \\ []) do
-    try do
-      {:ok, rm!(path, opts)}
-    rescue
-      e in RuntimeError -> {:error, e.message}
-    end
-  end
+  @doc """
+  Same as `rm!/2`, but returns `{:ok, response}` on success.
+  """
+  @spec rm(Path.t() | [Path.t()], list()) :: {:ok, pin_response()} | ExIpfs.Api.error_response()
+  def rm(path, opts \\ []), do: rm!(path, opts) |> okify()
 
   @doc """
   Update a recursive pin from old path to new path.
 
-  ## Parameters
+  https://docs.ipfs.tech/reference/kubo/rpc/#api-v0-pin-update
 
+  ## Parameters
     `from` - IPFS path to old object to be unpinned.
     `to` - IPFS path to new object to be pinned.
 
   ## Options
-
-    `unpin`: <bool>, # Remove the old pin. Default: true.
-
-  ## Reference
-
-  https://docs.ipfs.io/reference/http/api/#api-v0-pin-update
-
+  ```
+  [
+    unpin: true, # Remove the old pin. Default: true.
+    :"fast-provide-root": false, # Immediately provide new root CID to DHT after update.
+    :"fast-provide-dag": false, # Walk and provide the full DAG according to Provide.Strategy after update.
+    :"fast-provide-wait": false # Block until the immediate provide completes.
+  ]
+  ```
   """
-  @spec update!(Path.t(), Path.t(), Keyword.t()) :: list | no_return()
-  def update!(from, to, opts \\ [unpin: true]) do
-    Api.post_query("/pin/update?arg=#{from}&arg=#{to}", query: opts)
-    |> unwrap!()
+  @spec update!(Path.t(), Path.t(), list()) :: pin_response() | ExIpfs.Api.error_response()
+  def update!(from, to, opts \\ []) when is_binary(from) and is_binary(to) do
+    post_query("/pin/update", query: Query.build([arg: from, arg: to] ++ opts))
   end
 
   @doc """
-  Update a recursive pin from old path to new path, returns error instead of raising.
-
-  ## Parameters
-
-    `from` - IPFS path to old object to be unpinned.
-    `to` - IPFS path to new object to be pinned.
-
-  ## Options
-
-    `unpin`: <bool>, # Remove the old pin. Default: true.
-
-  ## Reference
-
-  https://docs.ipfs.io/reference/http/api/#api-v0-pin-update
-
-  ## Returns
-
-    - `{:ok, list()}`: If the pin update was successful.
-    - `{:error, String.t()}`: If there was an error updating the pin.
-
+  Same as `update!/3`, but returns `{:ok, response}` on success.
   """
-  @spec update(Path.t(), Path.t(), Keyword.t()) :: {:ok, list()} | {:error, String.t()}
-  def update(from, to, opts \\ [unpin: true]) do
-    try do
-      {:ok, update!(from, to, opts)}
-    rescue
-      e in RuntimeError -> {:error, e.message}
-    end
-  end
+  @spec update(Path.t(), Path.t(), list()) :: {:ok, pin_response()} | ExIpfs.Api.error_response()
+  def update(from, to, opts \\ []), do: update!(from, to, opts) |> okify()
 
   @doc """
   Verify that recursive pins are complete.
 
+  https://docs.ipfs.tech/reference/kubo/rpc/#api-v0-pin-verify
+
   ## Options
-
-    `verbose`: <bool>, # Also write the hashes of non-broken pins.
-    `quiet`: <bool>, # Write just hashes of broken pins.
-
-  ## Reference
-
-  https://docs.ipfs.io/reference/http/api/#api-v0-pin-verify
-
+  ```
+  [
+    verbose: false, # Also write the hashes of non-broken pins.
+    quiet: false # Write just hashes of broken pins.
+  ]
+  ```
   """
-  @spec verify!(Keyword.t()) :: map | no_return()
+  @spec verify!(list()) :: any() | ExIpfs.Api.error_response()
   def verify!(opts \\ []) do
-    Api.post_query("/pin/verify", query: opts)
-    |> unwrap!()
+    post_query("/pin/verify", query: Query.build(opts))
   end
 
   @doc """
-  Verify that recursive pins are complete, returns error instead of raising.
-
-  ## Options
-
-    `verbose`: <bool>, # Also write the hashes of non-broken pins.
-    `quiet`: <bool>, # Write just hashes of broken pins.
-
-  ## Reference
-
-  https://docs.ipfs.io/reference/http/api/#api-v0-pin-verify
-
-  ## Returns
-
-    - `{:ok, map()}`: If the verification was successful.
-    - `{:error, String.t()}`: If there was an error verifying the pins.
-
+  Same as `verify!/1`, but returns `{:ok, response}` on success.
   """
-  @spec verify(Keyword.t()) :: {:ok, map()} | {:error, String.t()}
-  def verify(opts \\ []) do
-    try do
-      {:ok, verify!(opts)}
-    rescue
-      e in RuntimeError -> {:error, e.message}
-    end
-  end
-
-  # defp extract_single_key_value(response, key) do
-  #   case response do
-  #     %{^key => value} -> {:ok, value}
-  #     _ -> {:error, response}
-  #   end
-  # end
-
-  defp unwrap!(response) do
-    case response do
-      {:error, %ExIpfs.ApiError{message: message}} ->
-        raise RuntimeError, message: message
-
-      {:error, %Tesla.Env{body: body}} when is_binary(body) ->
-        raise RuntimeError, message: body
-
-      {:error, reason} ->
-        raise RuntimeError, message: inspect(reason)
-
-      response ->
-        response
-    end
-  end
-
-  defp has_keys(response, expected_keys) do
-    if response == %{} or Enum.all?(expected_keys, &Map.has_key?(response, &1)) do
-      response
-    else
-      raise RuntimeError, message: "Invalid response from IPFS API"
-    end
-  end
-
-  defp arglist(arglist) do
-    arglist
-    |> Enum.uniq()
-    |> Enum.join("&arg=")
-  end
+  @spec verify(list()) :: {:ok, any()} | ExIpfs.Api.error_response()
+  def verify(opts \\ []), do: verify!(opts) |> okify()
 end

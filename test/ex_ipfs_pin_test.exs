@@ -29,9 +29,15 @@ defmodule ExIpfsPinTest do
       assert cid in pins
     end
 
+    test "pins a list of paths", %{cid: cid, cid2: cid2} do
+      assert {:ok, %{"Pins" => pins}} = ExIpfsPin.add([cid, cid2], recursive: false)
+      assert cid in pins
+      assert cid2 in pins
+    end
+
     test "returns an error on failure" do
-      assert {:error, message} = ExIpfsPin.add(@invalid_path, recursive: true)
-      assert message =~ "invalid path"
+      assert {:error, %ExIpfs.ApiError{} = error} = ExIpfsPin.add(@invalid_path, recursive: true)
+      assert error.message =~ "invalid path"
     end
   end
 
@@ -41,10 +47,19 @@ defmodule ExIpfsPinTest do
       assert cid in pins
     end
 
-    test "raises an error on failure" do
-      assert_raise RuntimeError, ~r/invalid path/, fn ->
-        ExIpfsPin.add!(@invalid_path, recursive: true)
-      end
+    test "supports naming a pin", %{cid: cid} do
+      assert %{"Pins" => [^cid]} =
+               ExIpfsPin.add!(cid, recursive: false, name: "ex-ipfs-pin-test")
+
+      assert %{"Keys" => %{^cid => %{"Name" => "ex-ipfs-pin-test"}}} =
+               ExIpfsPin.ls!(arg: cid, names: true)
+    end
+
+    test "returns an error on failure" do
+      assert {:error, %ExIpfs.ApiError{} = error} =
+               ExIpfsPin.add!(@invalid_path, recursive: true)
+
+      assert error.message =~ "invalid path"
     end
   end
 
@@ -55,8 +70,8 @@ defmodule ExIpfsPinTest do
     end
 
     test "returns an error on failure" do
-      assert {:error, message} = ExIpfsPin.ls(type: "invalid")
-      assert message =~ "invalid type"
+      assert {:error, %ExIpfs.ApiError{} = error} = ExIpfsPin.ls(type: "invalid")
+      assert error.message =~ "invalid type"
     end
   end
 
@@ -66,10 +81,9 @@ defmodule ExIpfsPinTest do
       assert is_map(keys)
     end
 
-    test "raises an error on failure" do
-      assert_raise RuntimeError, ~r/invalid type/, fn ->
-        ExIpfsPin.ls!(type: "invalid")
-      end
+    test "returns an error on failure" do
+      assert {:error, %ExIpfs.ApiError{} = error} = ExIpfsPin.ls!(type: "invalid")
+      assert error.message =~ "invalid type"
     end
   end
 
@@ -79,6 +93,11 @@ defmodule ExIpfsPinTest do
 
       assert {:ok, %{"Pins" => pins}} = ExIpfsPin.rm(cid)
       assert cid in pins
+    end
+
+    test "returns an error on failure" do
+      assert {:error, %ExIpfs.ApiError{} = error} = ExIpfsPin.rm(@invalid_path)
+      assert error.message =~ "invalid path"
     end
   end
 
@@ -90,10 +109,9 @@ defmodule ExIpfsPinTest do
       assert cid in pins
     end
 
-    test "raises an error on failure" do
-      assert_raise RuntimeError, ~r/invalid path/, fn ->
-        ExIpfsPin.rm!(@invalid_path)
-      end
+    test "returns an error on failure" do
+      assert {:error, %ExIpfs.ApiError{} = error} = ExIpfsPin.rm!(@invalid_path)
+      assert error.message =~ "invalid path"
     end
   end
 
@@ -103,6 +121,11 @@ defmodule ExIpfsPinTest do
 
       assert {:ok, %{"Pins" => pins}} = ExIpfsPin.update(cid, cid2, unpin: true)
       assert cid2 in pins
+    end
+
+    test "returns an error on failure" do
+      assert {:error, %ExIpfs.ApiError{} = error} = ExIpfsPin.update(@invalid_path, @invalid_path)
+      assert error.message =~ "invalid path"
     end
   end
 
@@ -114,10 +137,11 @@ defmodule ExIpfsPinTest do
       assert cid2 in pins
     end
 
-    test "raises an error on failure" do
-      assert_raise RuntimeError, ~r/invalid path/, fn ->
-        ExIpfsPin.update!(@invalid_path, @invalid_path, unpin: true)
-      end
+    test "returns an error on failure" do
+      assert {:error, %ExIpfs.ApiError{} = error} =
+               ExIpfsPin.update!(@invalid_path, @invalid_path, unpin: true)
+
+      assert error.message =~ "invalid path"
     end
   end
 
@@ -125,6 +149,13 @@ defmodule ExIpfsPinTest do
     test "returns :ok on successful verification" do
       assert {:ok, response} = ExIpfsPin.verify(verbose: true)
       assert is_list(response)
+    end
+
+    test "returns an error on failure" do
+      assert {:error, %ExIpfs.ApiError{} = error} =
+               ExIpfsPin.verify(verbose: true, quiet: true)
+
+      assert error.message =~ "verbose and --quiet"
     end
   end
 
@@ -134,10 +165,11 @@ defmodule ExIpfsPinTest do
       assert is_list(response)
     end
 
-    test "raises an error on failure" do
-      assert_raise RuntimeError, ~r/verbose and --quiet/, fn ->
-        ExIpfsPin.verify!(verbose: true, quiet: true)
-      end
+    test "returns an error on failure" do
+      assert {:error, %ExIpfs.ApiError{} = error} =
+               ExIpfsPin.verify!(verbose: true, quiet: true)
+
+      assert error.message =~ "verbose and --quiet"
     end
   end
 end
