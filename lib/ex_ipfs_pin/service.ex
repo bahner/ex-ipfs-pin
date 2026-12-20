@@ -106,13 +106,14 @@ defmodule ExIpfsPin.Service do
   @spec rm(binary()) :: {:ok, any()} | ExIpfs.Api.error_response()
   def rm(service), do: rm!(service) |> okify()
 
-  defp new_list({:error, data}), do: {:error, data}
-  defp new_list(""), do: []
-  defp new_list([]), do: []
+  @doc false
+  @spec new_list(any()) :: list(t()) | {:error, any()}
+  def new_list({:error, data}), do: {:error, data}
+  def new_list(""), do: []
+  def new_list([]), do: []
 
-  defp new_list(%{"RemoteServices" => services}) when is_list(services),
+  def new_list(%{"RemoteServices" => services}) when is_list(services),
     do: Enum.map(services, &new/1)
 
-  defp new_list(%{"RemoteServices" => nil}), do: []
-  defp new_list(%{} = response) when map_size(response) == 0, do: []
+  def new_list(%{}), do: []
 end
