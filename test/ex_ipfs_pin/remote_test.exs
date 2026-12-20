@@ -27,6 +27,23 @@ defmodule ExIpfsPin.RemoteTest do
     assert ^error = Remote.new(error)
   end
 
+  test "new_list/1 handles a single pin and a list of pins" do
+    pin = %{"Cid" => "cid", "Name" => "name", "Status" => "pinned"}
+
+    assert [%Remote{cid: "cid", name: "name", status: "pinned"}] = Remote.new_list(pin)
+    assert [%Remote{name: "name"}, %Remote{name: "name"}] = Remote.new_list([pin, pin])
+  end
+
+  test "new_list/1 handles empty responses" do
+    assert [] = Remote.new_list("")
+    assert [] = Remote.new_list([])
+  end
+
+  test "new_list/1 passes error tuples through" do
+    error = {:error, "invalid response"}
+    assert ^error = Remote.new_list(error)
+  end
+
   test "add/3 pins an object to a remote service", %{cid: cid, service: service} do
     bypass = Bypass.open()
     expected = pin_object(cid, "test-pin")
@@ -59,6 +76,33 @@ defmodule ExIpfsPin.RemoteTest do
              Remote.ls(service, status: ["pinned", "pinning"], cid: [cid])
 
     assert [%Remote{}, %Remote{}] = Remote.ls!(service)
+  end
+
+  test "ls/2 handles a single pin", %{cid: cid, service: service} do
+    bypass = Bypass.open()
+    pin = pin_object(cid, "pin-1", "req-1")
+    register_service(bypass, service)
+
+    Bypass.stub(bypass, "GET", "/pins", fn conn ->
+      conn
+      |> Plug.Conn.put_resp_content_type("application/json")
+      |> Plug.Conn.resp(200, Jason.encode!(%{"count" => 1, "results" => [pin]}))
+    end)
+
+    assert {:ok, [%Remote{name: "pin-1", status: "pinned"}]} = Remote.ls(service)
+  end
+
+  test "ls/2 returns an empty list when the service has no pins", %{service: service} do
+    bypass = Bypass.open()
+    register_service(bypass, service)
+
+    Bypass.stub(bypass, "GET", "/pins", fn conn ->
+      conn
+      |> Plug.Conn.put_resp_content_type("application/json")
+      |> Plug.Conn.resp(200, Jason.encode!(%{"count" => 0, "results" => []}))
+    end)
+
+    assert {:ok, []} = Remote.ls(service)
   end
 
   test "ls/2 returns an error for an unknown service" do

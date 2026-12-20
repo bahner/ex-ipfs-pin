@@ -122,9 +122,11 @@ defmodule ExIpfsPin.Remote do
   @spec rm(binary(), list()) :: {:ok, any()} | ExIpfs.Api.error_response()
   def rm(service, opts \\ []), do: rm!(service, opts) |> okify()
 
-  defp new_list({:error, data}), do: {:error, data}
-  defp new_list(""), do: []
-  defp new_list([]), do: []
-  defp new_list(%{} = response), do: [new(response)]
-  defp new_list(list) when is_list(list), do: Enum.map(list, &new/1)
+  @doc false
+  @spec new_list(any()) :: list(t()) | {:error, any()}
+  def new_list({:error, data}), do: {:error, data}
+  def new_list(""), do: []
+  def new_list([]), do: []
+  def new_list(%{} = response), do: [new(response)]
+  def new_list(list) when is_list(list), do: Enum.map(list, &new/1)
 end
