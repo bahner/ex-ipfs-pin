@@ -79,4 +79,5 @@ jobs:
           mix dialyzer
       - name: Run test suite
         run: |
+          mix coveralls
           mix coveralls.github
