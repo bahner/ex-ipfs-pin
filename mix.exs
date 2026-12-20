@@ -49,7 +49,7 @@ defmodule ExIpfsPin.MixProject do
   end
 
   defp description() do
-    "Pin IPFS hashes to local IPFS nodes or remote services."
+    "Pin IPFS hashes to a local Kubo daemon or remote pinning services."
   end
 
   defp package do
