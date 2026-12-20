@@ -141,14 +141,23 @@ defmodule ExIpfsPin do
   ]
   ```
   """
-  @spec verify!(list()) :: any() | ExIpfs.Api.error_response()
+  @spec verify!(list()) :: list(map()) | ExIpfs.Api.error_response()
   def verify!(opts \\ []) do
     post_query("/pin/verify", query: Query.build(opts))
+    |> new_list()
   end
 
   @doc """
   Same as `verify!/1`, but returns `{:ok, response}` on success.
   """
-  @spec verify(list()) :: {:ok, any()} | ExIpfs.Api.error_response()
+  @spec verify(list()) :: {:ok, list(map())} | ExIpfs.Api.error_response()
   def verify(opts \\ []), do: verify!(opts) |> okify()
+
+  @doc false
+  @spec new_list(any()) :: list(map()) | {:error, any()}
+  def new_list({:error, data}), do: {:error, data}
+  def new_list(""), do: []
+  def new_list([]), do: []
+  def new_list(%{} = response), do: [response]
+  def new_list(list) when is_list(list), do: list
 end

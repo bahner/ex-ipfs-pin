@@ -23,6 +23,25 @@ defmodule ExIpfsPinTest do
     %{cid: cid, cid2: cid2}
   end
 
+  describe "new_list/1" do
+    test "handles a single result and a list of results" do
+      result = %{"Cid" => "cid", "Ok" => true}
+
+      assert [^result] = ExIpfsPin.new_list(result)
+      assert [^result, ^result] = ExIpfsPin.new_list([result, result])
+    end
+
+    test "handles empty responses" do
+      assert [] = ExIpfsPin.new_list("")
+      assert [] = ExIpfsPin.new_list([])
+    end
+
+    test "passes error tuples through" do
+      error = {:error, "invalid response"}
+      assert ^error = ExIpfsPin.new_list(error)
+    end
+  end
+
   describe "add/2" do
     test "returns :ok on successful addition", %{cid: cid} do
       assert {:ok, %{"Pins" => pins}} = ExIpfsPin.add(cid, recursive: false)
