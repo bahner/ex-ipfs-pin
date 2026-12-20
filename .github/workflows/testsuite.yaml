@@ -9,6 +9,8 @@ on:
 env:
   MIX_ENV: test
   GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
+  BYPASS_LISTEN_IP: 0.0.0.0
+  KUBO_REMOTE_PIN_HOST: host.docker.internal
 
 permissions:
   contents: read
@@ -19,7 +21,7 @@ jobs:
     # Pin the runner instead of ubuntu-latest: setup-beam resolves OTP
     # builds per Ubuntu release from builds.hex.pm, and older OTP versions are
     # not built for newer Ubuntu releases.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: true
       matrix:
@@ -47,6 +49,7 @@ jobs:
         image: ipfs/kubo:v0.43.0
         ports:
           - 5001:5001
+        options: --add-host=host.docker.internal:host-gateway
     steps:
       - uses: actions/checkout@v4
       - name: Set up Elixir

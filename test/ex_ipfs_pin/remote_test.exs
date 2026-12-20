@@ -131,8 +131,14 @@ defmodule ExIpfsPin.RemoteTest do
   end
 
   defp register_service(bypass, service) do
-    assert {:ok, ""} = Service.add(service, "http://localhost:#{bypass.port}", "secret-key")
+    assert {:ok, ""} =
+             Service.add(service, "http://#{service_host()}:#{bypass.port}", "secret-key")
+
     on_exit(fn -> Service.rm(service) end)
+  end
+
+  defp service_host do
+    System.get_env("KUBO_REMOTE_PIN_HOST", "localhost")
   end
 
   defp stub_pin_creation(bypass, expected) do
